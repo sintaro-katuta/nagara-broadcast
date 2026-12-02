@@ -1,13 +1,15 @@
-import {mkdir,readFile,writeFile,rename,rm} from 'node:fs/promises';
+import {mkdir,readFile,writeFile,rename,rm,mkdtemp} from 'node:fs/promises';
 import {spawn} from 'node:child_process';
 import path from 'node:path';
+import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {makeScript,japaneseDate,afterRelease,beforeProduction} from '../lib/weekly-production.mjs';
 import {programForDate} from '../lib/weekly-programs.mjs';
 import {buildWeeklyPrompt} from '../lib/weekly-prompt.mjs';
+import {fetchProductionLetter,appendLetterPrompt} from '../lib/weekly-letters.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-const work=process.env.RADIO_WEEKLY_DIR||path.join(root,'data','weekly');
+const work=path.resolve(process.env.RADIO_WEEKLY_DIR||path.join(root,'data','weekly'));
 const engine=process.env.AIVIS_ENGINE_URL||'http://127.0.0.1:10101';
 const radio=process.env.RADIO_URL||'http://127.0.0.1:4317';
 const args=process.argv.slice(2);
@@ -20,15 +22,26 @@ const lock=path.join(work,`${date}.lock`);
 const exists=async file=>{try{await readFile(file);return true;}catch(e){if(e.code==='ENOENT')return false;throw e;}};
 const writeJson=async(file,value)=>{const tmp=file+'.tmp';await writeFile(tmp,JSON.stringify(value,null,2)+'\n');await rename(tmp,file);};
 const cmd=async(file,args,options={})=>new Promise((resolve,reject)=>{
- const child=spawn(file,args,{cwd:root,env:process.env,stdio:['ignore','pipe','pipe'],...options});
+ const {input,privateError=false,...spawnOptions}=options;
+ const child=spawn(file,args,{cwd:root,env:process.env,stdio:[input===undefined?'ignore':'pipe','pipe','pipe'],...spawnOptions});
+ if(input!==undefined){child.stdin.on('error',()=>{});child.stdin.end(input);}
  let stdout='',stderr='';child.stdout?.on('data',x=>stdout+=x);child.stderr?.on('data',x=>stderr+=x);
- child.on('error',reject);child.on('close',code=>code===0?resolve(stdout):reject(new Error(`${file} failed (${code}): ${stderr.slice(-2000)}`)));
+ child.on('error',reject);child.on('close',code=>code===0?resolve(stdout):reject(new Error(`${file} failed (${code})${privateError?'':`: ${stderr.slice(-2000)}`}`)));
 });
 const fetchLocal=async(url,options={})=>{const u=new URL(url);if(u.protocol!=='http:'||!['127.0.0.1','localhost'].includes(u.hostname))throw new Error('接続先はローカルに限ります。');return fetch(u,{...options,signal:AbortSignal.timeout(12000),redirect:'error'});};
 
 async function prepare(){
  const scriptFile=path.join(dayDir,'script.json'), mp3=path.join(dayDir,'episode.mp3');
  await mkdir(dayDir,{recursive:true});
+ const letterMarker=path.join(dayDir,'letter-input.flag'),letterHistoryMarker=path.join(work,'letter-history.flag');
+ const lettersEnabled=process.env.RADIO_LETTERS_ENABLED==='true'||await exists(path.join(work,'letters-enabled'));
+ let restricted=lettersEnabled||await exists(letterMarker)||await exists(letterHistoryMarker);
+ const runCodex=async(schemaFile,outputFile,prompt)=>{
+  const locked=restricted?['--ignore-user-config','--disable','shell_tool','--disable','unified_exec','--disable','apps','--disable','plugins','--disable','computer_use','--disable','browser_use','--disable','view_image','--disable','code_mode_host','-c','web_search="disabled"']:[];
+  const scratch=restricted?await mkdtemp(path.join(tmpdir(),'nagara-letter-')):null;
+  try{await cmd(process.env.RADIO_CODEX||'/opt/homebrew/bin/codex',['exec','--skip-git-repo-check','--ephemeral','-s','read-only',...locked,'--output-schema',schemaFile,'-o',outputFile,...(restricted?['-']:[prompt])],restricted?{input:prompt,privateError:true,cwd:scratch}:{});}
+  finally{if(scratch)await rm(scratch,{recursive:true,force:true});}
+ };
  if(await exists(path.join(dayDir,'ready.json')))return;
  if(await exists(mp3))throw new Error(`未検証の音声が残っています。内容を確認して別の場所に移動してください: ${mp3}`);
  if(!await exists(scriptFile)){
@@ -43,8 +56,15 @@ async function prepare(){
   const schemaFile=path.join(dayDir,'schema.json'), draftFile=path.join(dayDir,'draft.json');
   await writeJson(schemaFile,schema);
   const bios=await readFile(path.join(root,'docs','weekly-personas.md'),'utf8');
-  const prompt=buildWeeklyPrompt({programme,date,previous,lastScript,feedback,bios});
-  await cmd(process.env.RADIO_CODEX||'/opt/homebrew/bin/codex',['exec','--skip-git-repo-check','--ephemeral','-s','read-only','--output-schema',schemaFile,'-o',draftFile,prompt]);
+  let letter=null;
+  if(lettersEnabled&&!testMode){
+   const cloud=JSON.parse(await readFile(path.join(work,'cloud.json'),'utf8'));
+   const secret=(await readFile(path.join(work,'upload-secret'),'utf8')).trim();
+   letter=await fetchProductionLetter({date,origin:cloud.url,secret});
+   if(letter){await writeFile(letterHistoryMarker,'untrusted input in production history\n');await writeFile(letterMarker,'untrusted input\n');restricted=true;}
+  }
+  const prompt=appendLetterPrompt(buildWeeklyPrompt({programme,date,previous,lastScript,feedback,bios}),letter);
+  await runCodex(schemaFile,draftFile,prompt);
   const draft=JSON.parse(await readFile(draftFile,'utf8'));
   const script=makeScript(date,draft);await writeJson(scriptFile,script);
  }

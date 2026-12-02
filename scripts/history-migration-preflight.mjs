@@ -17,7 +17,7 @@ export async function checkHistoryMigration({accountId,d1Token,workerToken,fetch
  if(!['accounts','listening_history','position_write_cursors','d1_migrations'].every(name=>tables.has(name)))throw new Error('Required authentication tables missing');
  if(tables.has('account_history_generations')!==verify)throw new Error('History generation table is in an unexpected state');
  const columns=await query("PRAGMA table_info('accounts')");if(!columns.some(row=>row.name==='id'&&row.pk===1))throw new Error('Unexpected accounts schema');
- const files=(await readdir(new URL('../cloudflare/migrations/',import.meta.url))).filter(x=>/^\d{4}_[\w-]+\.sql$/.test(x)).sort();
+ const files=(await readdir(new URL('../cloudflare/migrations/',import.meta.url))).filter(x=>/^\d{4}_[\w-]+\.sql$/.test(x)&&x<=migration).sort();
  const applied=(await query('SELECT name FROM d1_migrations ORDER BY name')).map(row=>row.name).sort();
  const expected=verify?files:files.filter(name=>name!==migration);
  if(applied.length!==expected.length||applied.some((name,index)=>name!==expected[index]))throw new Error('Unexpected migration history; stop and inspect');

@@ -25,13 +25,13 @@ export function makeAccountUI({onSession,onNotice}){
  let positionRevision=0,adminRequestId=0;const pendingPositions=new Set();
  const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('nagara-account-session'):null;
  const dialog=$('account-dialog');
- const adminOpen=$('account-admin-open'),adminPanel=$('account-admin-panel');
+ const adminOpen=$('account-admin-open'),adminPanel=$('account-admin-panel'),lettersOpen=$('account-letters-open'),lettersPanel=$('account-letters');
  const message=text=>{$('account-message').textContent=text;};
  function show(kind){stage=kind;$('account-anonymous').hidden=kind!=='anonymous';$('account-confirm').hidden=kind!=='confirm';$('account-create').hidden=kind!=='create';$('account-signed-in').hidden=kind!=='signed-in';if($('account-admin-recovery-wait'))$('account-admin-recovery-wait').hidden=kind!=='admin-wait';}
  function showAdminWait(code){if(!/^[a-f0-9]{64}$/.test(code||''))throw new Error('復旧コードを確認できませんでした。');$('account-admin-recovery-code').textContent=code;mode='admin-recovery';show('admin-wait');message('運用者による確認をお待ちください。');}
  function setBusy(value){busy=value;dialog.querySelectorAll('button,input').forEach(element=>element.disabled=value);}
  async function open(){if(!enabled){await init();if(!enabled){onNotice('ログイン機能を確認できませんでした。接続を確認して、もう一度お試しください。');return;}}if(stage!=='confirm'&&stage!=='create'&&stage!=='admin-wait'){show(signedIn?'signed-in':'anonymous');message(signedIn?'ログインしています。':'ログインすると、あとで聴くと再生履歴を別の端末でも使えます。');}if(!dialog.open)dialog.showModal();}
- function invalidate(ready=false,positionTag=null,positionGeneration=null){stateVersion++;signedIn=false;isAdmin=false;sessionTag=null;historyGeneration=null;refreshTag=positionTag;refreshGeneration=positionGeneration;if($('account-admin-setup-result'))$('account-admin-setup-result').textContent='';if($('account-admin-setup-copy'))$('account-admin-setup-copy').hidden=true;if(adminOpen)adminOpen.hidden=true;if(adminPanel){adminPanel.hidden=true;$('account-admin-storage').textContent='';$('account-admin-mail').textContent='';$('account-admin-notices').textContent='';if($('account-admin-mail-pools'))$('account-admin-mail-pools').textContent='';if($('account-admin-mail-warning'))$('account-admin-mail-warning').textContent='';if($('account-admin-retry'))$('account-admin-retry').hidden=true;if($('account-admin-retry-help'))$('account-admin-retry-help').hidden=true;if($('account-admin-retry-result'))$('account-admin-retry-result').textContent='';}onSession(null,ready);}
+ function invalidate(ready=false,positionTag=null,positionGeneration=null){stateVersion++;signedIn=false;isAdmin=false;sessionTag=null;historyGeneration=null;refreshTag=positionTag;refreshGeneration=positionGeneration;if($('account-admin-setup-result'))$('account-admin-setup-result').textContent='';if($('account-admin-setup-copy'))$('account-admin-setup-copy').hidden=true;if(adminOpen)adminOpen.hidden=true;if(lettersOpen)lettersOpen.hidden=true;if(lettersPanel){lettersPanel.hidden=true;$('account-letters-list').replaceChildren();$('account-letters-status').textContent='';}if(adminPanel){adminPanel.hidden=true;$('account-admin-storage').textContent='';$('account-admin-mail').textContent='';$('account-admin-notices').textContent='';if($('account-admin-mail-pools'))$('account-admin-mail-pools').textContent='';if($('account-admin-mail-warning'))$('account-admin-mail-warning').textContent='';if($('account-admin-retry'))$('account-admin-retry').hidden=true;if($('account-admin-retry-help'))$('account-admin-retry-help').hidden=true;if($('account-admin-retry-result'))$('account-admin-retry-result').textContent='';}onSession(null,ready);}
  function notifyTabs(){if(channel)channel.postMessage('changed');else try{localStorage.setItem('nagara:session-change',crypto.randomUUID());}catch{}}
  async function refresh(){
   const version=stateVersion;
@@ -46,7 +46,7 @@ export function makeAccountUI({onSession,onNotice}){
    if(!Number.isSafeInteger(value.historyGeneration)||value.historyGeneration<0)throw new Error('再生履歴の状態を確認できませんでした。');
    const pending=[...pendingPositions].filter(item=>item.tag===value.sessionTag);
    if(pending.length||revision!==positionRevision){await Promise.allSettled(pending.map(item=>item.request));continue;}
-   refreshTag=null;refreshGeneration=null;sessionTag=value.sessionTag;historyGeneration=value.historyGeneration;signedIn=true;isAdmin=value.admin===true;if(adminOpen)adminOpen.hidden=!isAdmin;onSession(value,true);return;
+   refreshTag=null;refreshGeneration=null;sessionTag=value.sessionTag;historyGeneration=value.historyGeneration;signedIn=true;isAdmin=value.admin===true;if(adminOpen)adminOpen.hidden=!isAdmin;if(lettersOpen)lettersOpen.hidden=!isAdmin;onSession(value,true);return;
   }
  }
  function changedElsewhere(){if(!enabled){init();return;}invalidate(false,sessionTag||refreshTag,historyGeneration??refreshGeneration);refresh().catch(()=>onNotice('アカウント情報を確認できませんでした。'));}
@@ -85,6 +85,25 @@ export function makeAccountUI({onSession,onNotice}){
   }catch{if(current()){$('account-admin-storage').textContent='管理情報を取得できませんでした。';$('account-admin-mail').textContent='時間をおいて更新してください。';$('account-admin-notices').textContent='';if($('account-admin-mail-pools'))$('account-admin-mail-pools').textContent='';if($('account-admin-mail-warning'))$('account-admin-mail-warning').textContent='';}}
  }
  if(adminOpen)adminOpen.onclick=loadAdmin;if($('account-admin-refresh'))$('account-admin-refresh').onclick=loadAdmin;
+ let lettersPage=0;
+ async function loadLetters(page=0){
+  if(!isAdmin||!sessionTag||!lettersPanel)return;
+  const tag=sessionTag,version=stateVersion,status=$('account-letters-status'),list=$('account-letters-list');lettersPanel.hidden=false;list.replaceChildren();status.textContent='読み込んでいます。';
+  try{
+   const response=await fetch('/api/admin/letters?page='+page,{headers:{'X-Account-Session':tag},credentials:'same-origin',cache:'no-store'});
+   if(version!==stateVersion||tag!==sessionTag)return;if(!response.ok)throw new Error();
+   const data=await response.json();if(version!==stateVersion||tag!==sessionTag)return;
+   lettersPage=page;$('account-letters-prev').hidden=page===0;$('account-letters-next').hidden=!data.hasMore;status.textContent=data.letters.length?`${page*100+1}件目から表示しています。`:'お便りはありません。';
+   for(const letter of data.letters){
+    const item=document.createElement('article'),title=document.createElement('h4'),body=document.createElement('p'),remove=document.createElement('button');
+    const names={monday:'何でもマンデー',tuesday:'熱血にぃやん',wednesday:'ミュージック・アワー',thursday:'テック・モック',friday:'ゴールデンショウタイム',saturday:'せっかくなんでゆっくりしていきまへんか',sunday:'気持ちのひとしお'};
+    title.textContent=`${letter.name} · ${names[letter.program]||letter.program}`;body.textContent=letter.body;body.style.whiteSpace='pre-wrap';remove.type='button';remove.className='account-link';remove.textContent='このお便りを削除';
+    remove.onclick=async()=>{if(!confirm('このお便りを削除しますか？'))return;remove.disabled=true;try{const result=await fetch('/api/admin/letters?id='+encodeURIComponent(letter.id),{method:'DELETE',headers:{'X-Account-Session':tag},credentials:'same-origin'});if(!result.ok)throw new Error();if(version===stateVersion&&tag===sessionTag)await loadLetters(lettersPage);}catch{if(version===stateVersion&&tag===sessionTag)status.textContent='削除できませんでした。更新してもう一度お試しください。';}finally{remove.disabled=false;}};
+    item.append(title,body,remove);list.append(item);
+   }
+  }catch{if(version===stateVersion&&tag===sessionTag)status.textContent='お便りを取得できませんでした。';}
+ }
+ if(lettersOpen)lettersOpen.onclick=()=>loadLetters();if($('account-letters-refresh'))$('account-letters-refresh').onclick=()=>loadLetters();if($('account-letters-prev'))$('account-letters-prev').onclick=()=>loadLetters(lettersPage-1);if($('account-letters-next'))$('account-letters-next').onclick=()=>loadLetters(lettersPage+1);
  const retry=$('account-admin-retry');if(retry)retry.onclick=async()=>{
   if(!isAdmin||!sessionTag||retry.disabled)return;
   const version=stateVersion,tag=sessionTag,result=$('account-admin-retry-result');retry.disabled=true;result.textContent='処理しています。';

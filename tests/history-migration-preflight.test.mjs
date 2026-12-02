@@ -4,7 +4,7 @@ import {readdir} from 'node:fs/promises';
 import {checkHistoryMigration} from '../scripts/history-migration-preflight.mjs';
 
 test('history migration preflight only accepts the expected schema, flags and ledger',async()=>{
- const files=(await readdir(new URL('../cloudflare/migrations/',import.meta.url))).filter(x=>x.endsWith('.sql')).sort(),id='27cb398e-0c26-4740-804d-f6bd49f75764';
+ const files=(await readdir(new URL('../cloudflare/migrations/',import.meta.url))).filter(x=>x.endsWith('.sql')&&x<='0018_history_generations.sql').sort(),id='27cb398e-0c26-4740-804d-f6bd49f75764';
  const mock=({applied=files.slice(0,-1),history=false,enabled=false,wrongDatabase=false}={})=>async(url,options={})=>{
   if(url.endsWith('/settings'))return Response.json({success:true,result:{bindings:[{name:'AUTH_ENABLED',text:enabled?'true':'false'},{name:'PASSKEY_API_ENABLED',text:'false'}]}});
   if(url.endsWith(`/d1/database/${id}`))return Response.json({success:true,result:{uuid:id,name:wrongDatabase?'other':'yorimichi-radio-db'}});

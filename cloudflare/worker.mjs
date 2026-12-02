@@ -10,6 +10,7 @@ import {makeResendEmail,getResendUsage} from './resend-email.mjs';
 import {makeAccountDeletion} from './account-deletion.mjs';
 import {getMailPoolStatus} from './auth-rate-limit.mjs';
 import {productionMailCheck} from './production-mail-check.mjs';
+import {lettersApi,cleanupLetters} from './letters-api.mjs';
 
 const json=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const publicEpisode=row=>({id:row.id,title:episodeTitle(row),channel:row.channel,description:row.description,source:row.source,duration:row.duration,size:row.size,date:row.date,audio:`/audio/${row.id}.mp3`,demo:false});
@@ -28,6 +29,7 @@ async function list(env){
 }
 export default {
  async scheduled(controller,env){
+  if(controller.cron==='0 * * * *'&&env.LETTERS_ENABLED==='true')await cleanupLetters(env.DB,controller.scheduledTime);
   if(controller.cron==='0 * * * *'&&env.AUTH_CLEANUP_ENABLED==='true'){
    const removed=await cleanupExpiredAuth(env.DB,controller.scheduledTime);
    console.log('Expired auth cleanup',JSON.stringify(removed));
@@ -45,6 +47,10 @@ export default {
  async fetch(request,env,ctx){
   const url=new URL(request.url);
   try{
+   if(env.LETTERS_ENABLED==='true'){
+    if(url.pathname==='/api/admin/letters'&&(env.AUTH_ENABLED!=='true'||env.PASSKEY_API_ENABLED!=='true'))return json({error:'見つかりません。'},404);
+    const response=await lettersApi(request,env,{verifyIdentity:req=>verifySession(req,env.DB),authorized});if(response)return response;
+   }
    if(url.pathname==='/api/internal/production-mail-check')return await productionMailCheck(request,env);
    if(request.method==='GET'&&url.pathname==='/api/auth/status'){
     const configured=env.AUTH_ENABLED==='true'&&env.PASSKEY_API_ENABLED==='true'&&env.AUTH_NOTICES_ENABLED==='true'&&env.AUTH_ORIGIN===url.origin&&!!makeResendEmail(env.RESEND_API_KEY)&&typeof env.AUTH_EMAIL_FROM==='string'&&['AUTH_RATE_KEY','AUTH_LOOKUP_KEY','AUTH_ENCRYPTION_KEY'].every(k=>typeof env[k]==='string'&&/^[a-f0-9]{64}$/i.test(env[k]))&&new Set(['AUTH_RATE_KEY','AUTH_LOOKUP_KEY','AUTH_ENCRYPTION_KEY'].map(k=>env[k].toLowerCase())).size===3;

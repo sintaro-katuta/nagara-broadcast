@@ -5,6 +5,29 @@
 </head>
 <body>
 <a class="skip-link action-primary" href="#main">コンテンツへ移動</a>
+<dialog id="letter-dialog" class="letter-dialog" aria-labelledby="letter-title">
+ <div class="letter-inner">
+  <button id="letter-close" class="letter-close" type="button" aria-label="閉じる">×</button>
+  <p class="letter-kicker">LETTER TO THE RADIO</p>
+  <h2 id="letter-title">あなたの声を、番組に届けよう。</h2>
+  <p class="letter-intro">うれしかったこと、ちょっとした悩み、パーソナリティに聞いてみたいこと。気軽に送ってください。</p>
+  <p class="letter-hint">ログインせずに送れます。アカウントとは紐づけません。お便りは番組制作のため AI に渡される場合があります。投稿者を特定できる情報は入力しないでください。</p>
+  <p class="letter-hint">お便りは受信から90日後に稼働中のデータベースから削除します。番組で紹介された内容は、削除後も配信済みの音声や字幕に残ります。</p>
+  <form id="letter-form">
+   <label for="letter-program">送り先の番組 <span>必須</span></label><select id="letter-program" required><option value="">番組を選んでください</option></select>
+   <label for="letter-name">ラジオネーム <span>必須</span></label><input id="letter-name" type="text" maxlength="40" required placeholder="例：こもれびさん">
+   <p class="letter-hint">番組内で紹介するときのお名前です。本名など、個人を特定できる名前は使わないでください。</p>
+   <label for="letter-body">お便り <span>必須</span></label><textarea id="letter-body" maxlength="1200" required placeholder="パーソナリティへのメッセージを書いてください"></textarea>
+   <p class="letter-hint"><span id="letter-count">0</span> / 1200文字</p>
+   <label class="letter-consent"><input id="letter-consent" type="checkbox" required> お便りを番組内で紹介することに同意します。</label>
+   <p class="letter-hint">氏名、住所、電話番号、メールアドレスなど、あなたや他の人を特定できる情報は書かないでください。<a href="/privacy.html">情報の取り扱い</a></p>
+   <label class="letter-consent"><input id="letter-privacy-confirmed" type="checkbox" required> ラジオネームと本文に、個人を特定できる情報を含めていないことを確認しました。</label>
+   <button class="action-primary" type="submit">内容を確認する →</button>
+  </form>
+  <section id="letter-review" hidden aria-labelledby="letter-review-title"><h3 id="letter-review-title" tabindex="-1">お便りの内容</h3><dl><dt>送り先の番組</dt><dd id="letter-review-program"></dd><dt>ラジオネーム</dt><dd id="letter-review-name"></dd><dt>お便り</dt><dd id="letter-review-body"></dd></dl><p id="letter-error" role="alert"></p><button id="letter-send" class="action-primary" type="button">送信する</button> <button id="letter-edit" class="letter-secondary" type="button">入力に戻る</button></section>
+  <section id="letter-success" hidden aria-live="polite"><h3 tabindex="-1">お便りを受け付けました</h3><p>お便りをありがとうございます。</p><button id="letter-done" class="action-primary" type="button">閉じる</button></section>
+ </div>
+</dialog>
 <dialog id="account-dialog" class="account-dialog" aria-labelledby="account-dialog-title">
  <div class="account-dialog-inner">
   <button id="account-close" type="button" class="account-close" aria-label="閉じる">×</button>
@@ -30,6 +53,8 @@
    <div id="account-add-passkey-section" hidden><button id="account-add-passkey" type="button" class="account-link">予備のパスキーを追加</button><p class="account-message">いつものパスキーで本人確認した後、別の保存先に予備のパスキーを登録します。</p></div>
    <div id="account-admin-setup-section" hidden><button id="account-admin-setup-code" type="button" class="account-link">管理者設定用コードを表示</button><p id="account-admin-setup-result" class="account-message" aria-live="polite"></p><button id="account-admin-setup-copy" type="button" class="account-link" hidden>コードをコピー</button></div>
    <button id="account-admin-open" type="button" class="account-link" hidden>管理情報を見る</button>
+   <button id="account-letters-open" type="button" class="account-link" hidden>お便りを見る</button>
+   <section id="account-letters" hidden aria-labelledby="account-letters-title"><h3 id="account-letters-title">お便り</h3><p id="account-letters-status" aria-live="polite"></p><div id="account-letters-list"></div><button type="button" id="account-letters-prev" class="account-link" hidden>前の100件</button><button type="button" id="account-letters-next" class="account-link" hidden>次の100件</button><button type="button" id="account-letters-refresh" class="account-link">お便りを更新</button></section>
    <section id="account-admin-panel" hidden aria-labelledby="account-admin-title">
     <h3 id="account-admin-title">管理情報</h3>
     <p id="account-admin-storage" aria-live="polite">音声の情報を読み込んでいます。</p>
