@@ -14,6 +14,7 @@ ADMIN_RECOVERY_ENABLED = "false"
 AUTH_NOTICES_ENABLED = "true"
 AUTH_CLEANUP_ENABLED = "true"
 POSITION_CURSOR_CLEANUP_ENABLED = "false"
+LETTERS_ENABLED = "true"
 
 [triggers]
 crons = ["0 * * * *", "*/5 * * * *"]
