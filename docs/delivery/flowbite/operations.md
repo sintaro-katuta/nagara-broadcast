@@ -12,4 +12,23 @@ MCPはCodexに`flowbite`名でグローバル登録済み。commandは/opt/homeb
 
 旧画面のコピーはbefore/。画面を戻す場合は停止中にbefore/index.html、app.js、favicon.svgをpublic/へ、before/compiled.cssをpublic/styles.cssへ戻す。旧ソースで編集するならbefore/styles.cssをsrc/styles.cssへ戻し、daisyUI依存の復元も必要になる。音声data/を上書きしない。サーバーの追加静的パスは旧画面にも影響しない。
 
+2026年12月24日、復元用の `before/package.json` と `before/package-lock.json` も既知の脆弱性に対応した版に更新した。旧画面のソースと保存済みCSSは変更していない。旧画面だけを再ビルドする場合は、以下のように一時ディレクトリで確認する。本体の依存定義は上書きしない。
+
+```sh
+# リポジトリ直下で実行
+(
+  set -eu
+  before="$PWD/docs/delivery/flowbite/before"
+  work="$(mktemp -d)"
+  mkdir -p "$work/src" "$work/public"
+  cp "$before/package.json" "$before/package-lock.json" "$work/"
+  cp "$before/styles.css" "$work/src/"
+  cp "$before/index.html" "$before/app.js" "$work/public/"
+  cd "$work"
+  npm ci --ignore-scripts --no-audit
+  npm run build
+  cmp "$before/compiled.css" public/styles.css
+)
+```
+
 Flowbite MCPの登録を削除したい場合は`codex mcp remove flowbite`。プロジェクト内.codex/config.tomlの設定も併せて確認する。今回、公開や自動スケジュールの登録は行っていない。

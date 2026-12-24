@@ -21,5 +21,10 @@
     "flowbite": "4.0.2",
     "flowbite-mcp": "1.1.5",
     "tailwindcss": "4.3.0"
+  },
+  "overrides": {
+    "flowbite-mcp": {
+      "zod": "4.6.7"
+    }
   }
 }
