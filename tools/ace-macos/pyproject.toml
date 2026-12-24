@@ -1,0 +1,43 @@
+[project]
+name = "nagara-ace-macos"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "torch>=2.14.1,<2.16",
+    "torchvision>=0.29.1,<0.30",
+    "torchaudio>=2.11.1,<2.12",
+    "transformers>=5.25.0,<6",
+    "diffusers>=0.38.0,<0.44",
+    "gradio>=6.16,<7",
+    "matplotlib>=3.7.5",
+    "scipy>=1.10.1",
+    "soundfile>=0.13.1",
+    "loguru>=0.7.3",
+    "einops>=0.8.1",
+    "accelerate>=1.15.0",
+    "fastapi>=0.110.0",
+    "diskcache>=5.6.4",
+    "uvicorn[standard]>=0.27.0",
+    "python-multipart>=0.0.31",
+    "numba>=0.63.1",
+    "vector-quantize-pytorch>=1.27.15",
+    "torchcodec>=0.17,<0.18",
+    "torchao>=0.18,<0.19",
+    "toml",
+    "mlx>=0.25.2",
+    "mlx-lm>=0.32.0",
+    "peft>=0.18.0",
+    "lycoris-lora",
+    "lightning>=2.6.6",
+    "tensorboard>=2.20",
+    "modelscope",
+    "typer-slim>=0.21.1",
+    "pytorch-wavelets>=1.3.0",
+    "pywavelets>=1.9.0",
+    "setuptools>=84.1.0",
+]
+
+[tool.uv]
+package = false
+environments = ["sys_platform == 'darwin' and platform_machine == 'arm64'"]
+required-environments = ["sys_platform == 'darwin' and platform_machine == 'arm64'"]
